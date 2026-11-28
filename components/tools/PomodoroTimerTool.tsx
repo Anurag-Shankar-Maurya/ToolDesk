@@ -10,6 +10,7 @@ import {
   SplitPanels,
   inputClass,
 } from '@/components/ToolUI';
+import { siteConfig } from '@/config/site';
 
 type Phase = 'focus' | 'shortBreak' | 'longBreak';
 
@@ -84,10 +85,10 @@ export default function PomodoroTimerTool() {
     if (running) {
       document.title = `${mins}:${secs} — ${phase === 'focus' ? 'Focus' : 'Break'}`;
     } else {
-      document.title = 'Office & Tech Toolkit';
+      document.title = siteConfig.name;
     }
     return () => {
-      document.title = 'Office & Tech Toolkit';
+      document.title = siteConfig.name;
     };
   }, [running, mins, secs, phase]);
 

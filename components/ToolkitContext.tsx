@@ -1,6 +1,14 @@
 'use client';
 
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import { Check, AlertCircle, X } from 'lucide-react';
 import {
   clearAllToolkitData,
@@ -34,8 +42,26 @@ interface ToolkitContextValue {
 
 const ToolkitContext = createContext<ToolkitContextValue | null>(null);
 
-function resolveInitialTheme(): ThemePreference {
-  if (typeof window === 'undefined') return 'light';
+// External store listeners for localStorage-backed preferences
+const storeListeners = new Set<() => void>();
+
+function emitStoreChange() {
+  for (const listener of storeListeners) {
+    listener();
+  }
+}
+
+function subscribeStore(listener: () => void) {
+  storeListeners.add(listener);
+  const handleStorage = () => listener();
+  window.addEventListener('storage', handleStorage);
+  return () => {
+    storeListeners.delete(listener);
+    window.removeEventListener('storage', handleStorage);
+  };
+}
+
+function getThemeSnapshot(): ThemePreference {
   const saved = getSavedTheme();
   if (saved) return saved;
   return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
@@ -43,10 +69,47 @@ function resolveInitialTheme(): ThemePreference {
     : 'light';
 }
 
+function getFavoritesJsonSnapshot(): string {
+  return JSON.stringify(getFavorites());
+}
+
+function getRecentsJsonSnapshot(): string {
+  return JSON.stringify(getRecents());
+}
+
 export function ToolkitProvider({ children }: { children: React.ReactNode }) {
-  const [theme, setTheme] = useState<ThemePreference>(resolveInitialTheme);
-  const [favorites, setFavorites] = useState<string[]>(() => getFavorites());
-  const [recents, setRecents] = useState<string[]>(() => getRecents());
+  const theme = useSyncExternalStore<ThemePreference>(
+    subscribeStore,
+    getThemeSnapshot,
+    () => 'light'
+  );
+  const favoritesJson = useSyncExternalStore(
+    subscribeStore,
+    getFavoritesJsonSnapshot,
+    () => '[]'
+  );
+  const recentsJson = useSyncExternalStore(
+    subscribeStore,
+    getRecentsJsonSnapshot,
+    () => '[]'
+  );
+
+  const favorites = useMemo<string[]>(() => {
+    try {
+      return JSON.parse(favoritesJson) as string[];
+    } catch {
+      return [];
+    }
+  }, [favoritesJson]);
+
+  const recents = useMemo<string[]>(() => {
+    try {
+      return JSON.parse(recentsJson) as string[];
+    } catch {
+      return [];
+    }
+  }, [recentsJson]);
+
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
   useEffect(() => {
@@ -54,11 +117,10 @@ export function ToolkitProvider({ children }: { children: React.ReactNode }) {
   }, [theme]);
 
   const toggleTheme = useCallback(() => {
-    setTheme((prev) => {
-      const next: ThemePreference = prev === 'light' ? 'dark' : 'light';
-      saveTheme(next);
-      return next;
-    });
+    const current = getThemeSnapshot();
+    const next: ThemePreference = current === 'light' ? 'dark' : 'light';
+    saveTheme(next);
+    emitStoreChange();
   }, []);
 
   const showToast = useCallback((text: string, tone: 'success' | 'error' = 'success') => {
@@ -74,12 +136,11 @@ export function ToolkitProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const toggleFavorite = useCallback((toolId: string) => {
-    setFavorites((prev) => {
-      const exists = prev.includes(toolId);
-      const next = exists ? prev.filter((id) => id !== toolId) : [toolId, ...prev];
-      saveFavorites(next);
-      return next;
-    });
+    const prev = getFavorites();
+    const exists = prev.includes(toolId);
+    const next = exists ? prev.filter((id) => id !== toolId) : [toolId, ...prev];
+    saveFavorites(next);
+    emitStoreChange();
   }, []);
 
   const isFavorite = useCallback(
@@ -88,17 +149,15 @@ export function ToolkitProvider({ children }: { children: React.ReactNode }) {
   );
 
   const recordRecent = useCallback((toolId: string) => {
-    setRecents((prev) => {
-      const next = [toolId, ...prev.filter((id) => id !== toolId)].slice(0, 6);
-      saveRecents(next);
-      return next;
-    });
+    const prev = getRecents();
+    const next = [toolId, ...prev.filter((id) => id !== toolId)].slice(0, 6);
+    saveRecents(next);
+    emitStoreChange();
   }, []);
 
   const clearAllUserData = useCallback(() => {
     clearAllToolkitData();
-    setFavorites([]);
-    setRecents([]);
+    emitStoreChange();
     showToast(t('toast.dataWiped'));
   }, [showToast]);
 

@@ -11,14 +11,14 @@ export interface SiteConfig {
 }
 
 export const siteConfig: SiteConfig = {
-  name: 'Office & Tech Toolkit',
-  shortName: 'Toolkit',
+  name: 'ToolDesk',
+  shortName: 'ToolDesk',
   description:
     'Free, fast, local-first office, business, and technical utilities that run entirely in your browser.',
   accentColor: '#2563EB',
   accentColorDark: '#3B82F6',
   backgroundLight: '#F8FAFC',
   backgroundDark: '#0F172A',
-  feedbackHref: 'mailto:feedback@example.com?subject=Toolkit%20Feedback',
+  feedbackHref: 'mailto:feedback@example.com?subject=ToolDesk%20Feedback',
   versionLabel: 'Phase 1',
 };

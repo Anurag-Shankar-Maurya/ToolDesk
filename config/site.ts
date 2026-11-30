@@ -15,10 +15,10 @@ export const siteConfig: SiteConfig = {
   shortName: 'ToolDesk',
   description:
     'Free, fast, local-first office, business, and technical utilities that run entirely in your browser.',
-  accentColor: '#2563EB',
-  accentColorDark: '#3B82F6',
-  backgroundLight: '#F8FAFC',
-  backgroundDark: '#0F172A',
+  accentColor: '#C25934',
+  accentColorDark: '#E07A54',
+  backgroundLight: '#FAF9F5',
+  backgroundDark: '#111110',
   feedbackHref: 'mailto:feedback@example.com?subject=ToolDesk%20Feedback',
   versionLabel: 'Phase 1',
 };

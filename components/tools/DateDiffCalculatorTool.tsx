@@ -119,7 +119,7 @@ export default function DateDiffCalculatorTool() {
           className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
             mode === 'diff'
               ? 'border-blue-600 bg-blue-600 text-white dark:border-blue-500 dark:bg-blue-500'
-              : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
+              : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700'
           }`}
         >
           Days between dates
@@ -131,7 +131,7 @@ export default function DateDiffCalculatorTool() {
           className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
             mode === 'offset'
               ? 'border-blue-600 bg-blue-600 text-white dark:border-blue-500 dark:bg-blue-500'
-              : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
+              : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700'
           }`}
         >
           Add / subtract from date

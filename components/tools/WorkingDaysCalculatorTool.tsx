@@ -1,17 +1,26 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Plus, Trash2 } from 'lucide-react';
 import {
   ActionRow,
   ClearButton,
   CopyButton,
   PanelCard,
+  PrimaryButton,
   SplitPanels,
   inputClass,
-  monoTextareaClass,
 } from '@/components/ToolUI';
+import { STORAGE_KEYS, readStorage, writeStorage } from '@/lib/storage';
+import { useToolkit } from '@/components/ToolkitContext';
+import { t } from '@/lib/i18n';
 
 const DAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+interface HolidayEntry {
+  date: string;
+  label: string;
+}
 
 function toIsoDate(d: Date): string {
   const y = d.getFullYear();
@@ -21,19 +30,48 @@ function toIsoDate(d: Date): string {
 }
 
 export default function WorkingDaysCalculatorTool() {
+  const { showToast } = useToolkit();
   const [startDate, setStartDate] = useState(() => {
     const d = new Date();
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`;
   });
   const [endDate, setEndDate] = useState(() => toIsoDate(new Date()));
   const [weekendDays, setWeekendDays] = useState<number[]>([0, 6]);
-  const [holidaysRaw, setHolidaysRaw] = useState('');
+  const [holidays, setHolidays] = useState<HolidayEntry[]>(() =>
+    readStorage<HolidayEntry[]>(STORAGE_KEYS.holidays, [])
+  );
+  const [newHolidayDate, setNewHolidayDate] = useState('');
+  const [newHolidayLabel, setNewHolidayLabel] = useState('');
   const [includeEnd, setIncludeEnd] = useState(true);
+
+  useEffect(() => {
+    writeStorage(STORAGE_KEYS.holidays, holidays);
+  }, [holidays]);
 
   const toggleWeekendDay = (dayIdx: number) => {
     setWeekendDays((prev) =>
       prev.includes(dayIdx) ? prev.filter((d) => d !== dayIdx) : [...prev, dayIdx]
     );
+  };
+
+  const addHoliday = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(newHolidayDate)) return;
+    setHolidays((prev) => {
+      const filtered = prev.filter((h) => h.date !== newHolidayDate);
+      const next = [
+        ...filtered,
+        { date: newHolidayDate, label: newHolidayLabel.trim() || 'Holiday' },
+      ].sort((a, b) => a.date.localeCompare(b.date));
+      return next;
+    });
+    setNewHolidayDate('');
+    setNewHolidayLabel('');
+    showToast(t('toast.saved'));
+  };
+
+  const removeHoliday = (date: string) => {
+    setHolidays((prev) => prev.filter((h) => h.date !== date));
   };
 
   const result = useMemo(() => {
@@ -48,17 +86,13 @@ export default function WorkingDaysCalculatorTool() {
     const from = start <= end ? start : end;
     const to = start <= end ? end : start;
 
-    const holidaySet = new Set(
-      holidaysRaw
-        .split(/[\n,;]+/)
-        .map((s) => s.trim())
-        .filter((s) => /^\d{4}-\d{2}-\d{2}$/.test(s))
-    );
+    const holidayMap = new Map(holidays.map((h) => [h.date, h.label]));
 
     let totalDays = 0;
     let workingDays = 0;
     let weekends = 0;
     let holidaysSkipped = 0;
+    const matchedHolidays: HolidayEntry[] = [];
 
     const cursor = new Date(from);
     const limit = 36500; // 100-year guard
@@ -71,16 +105,17 @@ export default function WorkingDaysCalculatorTool() {
       const iso = toIsoDate(cursor);
       if (weekendDays.includes(dayOfWeek)) {
         weekends++;
-      } else if (holidaySet.has(iso)) {
+      } else if (holidayMap.has(iso)) {
         holidaysSkipped++;
+        matchedHolidays.push({ date: iso, label: holidayMap.get(iso)! });
       } else {
         workingDays++;
       }
       cursor.setDate(cursor.getDate() + 1);
     }
 
-    return { totalDays, workingDays, weekends, holidaysSkipped };
-  }, [startDate, endDate, weekendDays, holidaysRaw, includeEnd]);
+    return { totalDays, workingDays, weekends, holidaysSkipped, matchedHolidays };
+  }, [startDate, endDate, weekendDays, holidays, includeEnd]);
 
   const summary = result
     ? `Working days: ${result.workingDays} | Total days: ${result.totalDays} | Weekends: ${result.weekends} | Holidays excluded: ${result.holidaysSkipped}`
@@ -89,7 +124,7 @@ export default function WorkingDaysCalculatorTool() {
   return (
     <div className="space-y-4">
       <SplitPanels>
-        <PanelCard title="Date range & calendar rules">
+        <PanelCard title="Date range & saved holidays" meta="Holidays saved locally">
           <div className="space-y-4">
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
@@ -140,7 +175,7 @@ export default function WorkingDaysCalculatorTool() {
                       className={`rounded-md border px-2.5 py-1 text-xs font-medium ${
                         active
                           ? 'border-blue-600 bg-blue-600 text-white dark:border-blue-500 dark:bg-blue-500'
-                          : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
+                          : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700'
                       }`}
                     >
                       {label}
@@ -160,21 +195,85 @@ export default function WorkingDaysCalculatorTool() {
               <span>Include both start and end dates</span>
             </label>
 
-            <div>
-              <label
-                htmlFor="wd-holidays"
-                className="mb-1.5 block text-xs font-medium text-slate-700 dark:text-slate-300"
-              >
-                Excluded holidays (YYYY-MM-DD, one per line)
-              </label>
-              <textarea
-                id="wd-holidays"
-                rows={4}
-                value={holidaysRaw}
-                onChange={(e) => setHolidaysRaw(e.target.value)}
-                placeholder="2026-12-25&#10;2027-01-01"
-                className={monoTextareaClass}
-              />
+            <div className="border-t border-slate-200 pt-3.5 dark:border-slate-700">
+              <div className="mb-2 flex items-center justify-between">
+                <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  Saved holiday list ({holidays.length})
+                </span>
+                <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                  Stored in browser
+                </span>
+              </div>
+
+              <form onSubmit={addHoliday} className="grid grid-cols-1 gap-2 sm:grid-cols-12">
+                <div className="sm:col-span-5">
+                  <label htmlFor="wd-holiday-date" className="sr-only">
+                    Holiday date
+                  </label>
+                  <input
+                    id="wd-holiday-date"
+                    type="date"
+                    value={newHolidayDate}
+                    onChange={(e) => setNewHolidayDate(e.target.value)}
+                    className={inputClass}
+                  />
+                </div>
+                <div className="sm:col-span-5">
+                  <label htmlFor="wd-holiday-name" className="sr-only">
+                    Holiday name
+                  </label>
+                  <input
+                    id="wd-holiday-name"
+                    type="text"
+                    value={newHolidayLabel}
+                    onChange={(e) => setNewHolidayLabel(e.target.value)}
+                    placeholder="Name (optional)"
+                    className={inputClass}
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <PrimaryButton
+                    type="submit"
+                    disabled={!newHolidayDate}
+                    className="w-full px-2.5"
+                  >
+                    <Plus className="h-4 w-4" aria-hidden="true" />
+                    <span className="sm:sr-only">Add</span>
+                  </PrimaryButton>
+                </div>
+              </form>
+
+              {holidays.length === 0 ? (
+                <p className="mt-2.5 text-xs text-slate-500 dark:text-slate-400">
+                  No saved holidays yet. Add dates above to exclude them automatically.
+                </p>
+              ) : (
+                <ul className="mt-2.5 max-h-40 divide-y divide-slate-200 overflow-y-auto rounded-lg border border-slate-200 dark:divide-slate-800 dark:border-slate-700">
+                  {holidays.map((item) => (
+                    <li
+                      key={item.date}
+                      className="flex items-center justify-between gap-2 px-3 py-1.5 text-xs"
+                    >
+                      <div className="min-w-0">
+                        <span className="font-mono font-medium text-slate-900 tabular-nums dark:text-slate-100">
+                          {item.date}
+                        </span>
+                        <span className="ml-2 text-slate-600 dark:text-slate-400">
+                          {item.label}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => removeHoliday(item.date)}
+                        aria-label={`Remove holiday ${item.date}`}
+                        className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-red-600 dark:hover:bg-slate-800"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
           </div>
         </PanelCard>
@@ -208,6 +307,21 @@ export default function WorkingDaysCalculatorTool() {
                   </div>
                 </div>
               </div>
+
+              {result.matchedHolidays.length > 0 && (
+                <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-3 text-xs dark:border-slate-700 dark:bg-slate-900/50">
+                  <div className="font-semibold text-slate-700 dark:text-slate-300">
+                    Weekday holidays excluded in this range
+                  </div>
+                  <ul className="mt-1.5 space-y-1 text-slate-600 dark:text-slate-400">
+                    {result.matchedHolidays.map((h) => (
+                      <li key={h.date}>
+                        <span className="font-mono tabular-nums">{h.date}</span> — {h.label}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
             </div>
           ) : (
             <p className="text-sm text-slate-500">Select valid start and end dates.</p>
@@ -217,7 +331,10 @@ export default function WorkingDaysCalculatorTool() {
 
       <ActionRow>
         <CopyButton value={summary} label="Copy summary" />
-        <ClearButton onClick={() => setHolidaysRaw('')} label="Clear holidays" />
+        <ClearButton
+          onClick={() => setHolidays([])}
+          label="Clear saved holidays"
+        />
       </ActionRow>
     </div>
   );

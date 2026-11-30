@@ -185,7 +185,11 @@ export default function TodoListTool() {
               return (
                 <li
                   key={item.id}
-                  className="flex items-center justify-between gap-3 px-4 py-3"
+                  className={`flex items-center justify-between gap-3 px-4 py-3 transition-colors ${
+                    overdue
+                      ? 'border-l-4 border-l-red-500 bg-red-50/60 dark:border-l-red-500 dark:bg-red-950/25'
+                      : ''
+                  }`}
                 >
                   <div className="flex min-w-0 items-start gap-3">
                     <button
@@ -225,7 +229,7 @@ export default function TodoListTool() {
                         {overdue && (
                           <>
                             <span aria-hidden="true">·</span>
-                            <span className="font-semibold text-red-700 dark:text-red-400">
+                            <span className="inline-flex items-center rounded bg-red-100 px-1.5 py-0.5 text-[11px] font-semibold text-red-800 dark:bg-red-900/60 dark:text-red-200">
                               Overdue
                             </span>
                           </>

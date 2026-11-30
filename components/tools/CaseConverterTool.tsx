@@ -130,69 +130,80 @@ function convertCase(input: string, mode: CaseMode): string {
 export default function CaseConverterTool() {
   const { showToast } = useToolkit();
   const [input, setInput] = useState('');
-  const [mode, setMode] = useState<CaseMode>('title');
 
-  const output = useMemo(() => convertCase(input, mode), [input, mode]);
+  const conversions = useMemo(
+    () =>
+      CASE_MODES.map((item) => ({
+        ...item,
+        value: convertCase(input, item.id),
+      })),
+    [input]
+  );
+
+  const allFormatsText = useMemo(() => {
+    if (!input) return '';
+    return conversions.map((c) => `${c.label}:\n${c.value}`).join('\n\n');
+  }, [input, conversions]);
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Target text case">
-        {CASE_MODES.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            onClick={() => setMode(item.id)}
-            aria-pressed={mode === item.id}
-            className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 whitespace-nowrap ${
-              mode === item.id
-                ? 'border-blue-600 bg-blue-600 text-white dark:border-blue-500 dark:bg-blue-500'
-                : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700'
-            }`}
-          >
-            {item.label}
-          </button>
-        ))}
-      </div>
-
       <SplitPanels>
-        <PanelCard title="Input text">
+        <PanelCard title="Input text" meta={`${input.length} chars`}>
           <label htmlFor="case-input" className="sr-only">
             Input text
           </label>
           <textarea
             id="case-input"
-            rows={12}
+            rows={16}
             value={input}
             onChange={(e) => setInput(e.target.value)}
             placeholder="Paste text to convert..."
-            className={`${textareaClass} min-h-[260px] resize-y`}
+            className={`${textareaClass} min-h-[380px] resize-y`}
           />
         </PanelCard>
 
-        <PanelCard
-          title="Converted output"
-          headerRight={<CopyButton value={output} compact label={t('action.copyResult')} />}
-        >
-          <label htmlFor="case-output" className="sr-only">
-            Converted output
-          </label>
-          <textarea
-            id="case-output"
-            rows={12}
-            readOnly
-            value={output}
-            placeholder="Result appears here..."
-            className={`${textareaClass} min-h-[260px] resize-y bg-slate-50 dark:bg-slate-900/70`}
-          />
+        <PanelCard title="Converted formats" meta="7 formats">
+          <div className="space-y-2.5">
+            {conversions.map((item) => {
+              const isCodeCase =
+                item.id === 'camel' || item.id === 'snake' || item.id === 'kebab';
+              return (
+                <div
+                  key={item.id}
+                  className="rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-900/60"
+                >
+                  <div className="mb-1.5 flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                      {item.label}
+                    </span>
+                    <CopyButton
+                      value={item.value}
+                      compact
+                      label={`Copy ${item.label}`}
+                    />
+                  </div>
+                  <div
+                    className={`max-h-24 overflow-y-auto text-xs whitespace-pre-wrap break-words ${
+                      item.value
+                        ? 'text-slate-900 dark:text-slate-100'
+                        : 'text-slate-400 dark:text-slate-500'
+                    } ${isCodeCase ? 'font-mono' : ''}`}
+                  >
+                    {item.value || 'Result appears here...'}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
         </PanelCard>
       </SplitPanels>
 
       <ActionRow>
-        <CopyButton value={output} label={t('action.copyResult')} />
+        <CopyButton value={allFormatsText} label="Copy all formats" />
         <DownloadButton
-          disabled={!output}
+          disabled={!allFormatsText}
           onClick={() => {
-            downloadTextFile('converted-text.txt', output);
+            downloadTextFile('converted-cases.txt', allFormatsText);
             showToast(t('toast.downloaded'));
           }}
         />

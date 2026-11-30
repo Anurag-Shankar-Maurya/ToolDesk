@@ -31,6 +31,46 @@ function sortObjectKeys(val: unknown): unknown {
   return val;
 }
 
+function getJsonErrorDetails(input: string, err: unknown): {
+  message: string;
+  line: number | null;
+  column: number | null;
+  snippet: string | null;
+} {
+  const rawMessage = err instanceof Error ? err.message : 'Invalid JSON syntax';
+
+  // Check if browser already included line & column (e.g. Firefox/modern V8)
+  const lineColMatch = rawMessage.match(/line\s+(\d+)\s+column\s+(\d+)/i);
+  let line: number | null = lineColMatch ? Number(lineColMatch[1]) : null;
+  let column: number | null = lineColMatch ? Number(lineColMatch[2]) : null;
+
+  // Extract character offset if reported as "at position N"
+  const posMatch = rawMessage.match(/position\s+(\d+)/i);
+  if ((line === null || column === null) && posMatch) {
+    const pos = Math.min(input.length, Math.max(0, Number(posMatch[1])));
+    const before = input.slice(0, pos);
+    const lines = before.split(/\r\n|\r|\n/);
+    line = lines.length;
+    column = lines[lines.length - 1].length + 1;
+  }
+
+  // Fallback when runtime reports end-of-input without explicit position
+  if (line === null || column === null) {
+    const lines = input.split(/\r\n|\r|\n/);
+    line = lines.length;
+    column = (lines[lines.length - 1]?.length ?? 0) + 1;
+  }
+
+  const allLines = input.split(/\r\n|\r|\n/);
+  const errLineText = line >= 1 && line <= allLines.length ? allLines[line - 1] : null;
+  const snippet =
+    errLineText !== null
+      ? `${errLineText}\n${' '.repeat(Math.max(0, (column ?? 1) - 1))}^`
+      : null;
+
+  return { message: rawMessage, line, column, snippet };
+}
+
 export default function JsonFormatterTool() {
   const { showToast } = useToolkit();
   const [input, setInput] = useState(SAMPLE_JSON);
@@ -40,7 +80,16 @@ export default function JsonFormatterTool() {
 
   const analysis = useMemo(() => {
     if (!input.trim()) {
-      return { valid: true, output: '', error: null, inBytes: 0, outBytes: 0 };
+      return {
+        valid: true,
+        output: '',
+        error: null,
+        line: null as number | null,
+        column: null as number | null,
+        snippet: null as string | null,
+        inBytes: 0,
+        outBytes: 0,
+      };
     }
     try {
       const parsed = JSON.parse(input);
@@ -52,15 +101,21 @@ export default function JsonFormatterTool() {
         valid: true,
         output,
         error: null,
+        line: null,
+        column: null,
+        snippet: null,
         inBytes: encoder.encode(input).length,
         outBytes: encoder.encode(output).length,
       };
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Invalid JSON syntax';
+      const details = getJsonErrorDetails(input, err);
       return {
         valid: false,
         output: '',
-        error: message,
+        error: details.message,
+        line: details.line,
+        column: details.column,
+        snippet: details.snippet,
         inBytes: new TextEncoder().encode(input).length,
         outBytes: 0,
       };
@@ -104,7 +159,17 @@ export default function JsonFormatterTool() {
       </div>
 
       {!analysis.valid && analysis.error && (
-        <StatusBanner tone="error" message={`Syntax error: ${analysis.error}`} />
+        <div className="space-y-2">
+          <StatusBanner
+            tone="error"
+            message={`Syntax error (Line ${analysis.line}, Column ${analysis.column}): ${analysis.error}`}
+          />
+          {analysis.snippet && (
+            <pre className="overflow-x-auto rounded-lg border border-red-200 bg-red-50/70 p-3 font-mono text-xs text-red-900 dark:border-red-900/70 dark:bg-red-950/40 dark:text-red-200">
+              {analysis.snippet}
+            </pre>
+          )}
+        </div>
       )}
       {analysis.valid && input.trim() !== '' && (
         <StatusBanner

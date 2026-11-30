@@ -1,19 +1,23 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
+import Link from 'next/link';
 import {
   AlertCircle,
   CheckCircle2,
   ChevronRight,
   Copy,
   Download,
+  HelpCircle,
   Printer,
   RotateCcw,
   Star,
+  X,
 } from 'lucide-react';
 import { getCategoryById, type ToolMeta } from '@/lib/tools-registry';
 import { t } from '@/lib/i18n';
 import { useToolkit } from '@/components/ToolkitContext';
+import { CategoryIllustration } from '@/components/Illustrations';
 
 export function useClipboardCopy() {
   const { showToast } = useToolkit();
@@ -45,8 +49,8 @@ export function downloadTextFile(filename: string, content: string, mimeType = '
 
 interface ToolWorkbenchProps {
   tool: ToolMeta;
-  onNavigateHome: () => void;
-  onSelectCategory: (categoryId: ToolMeta['categoryId']) => void;
+  onNavigateHome?: () => void;
+  onSelectCategory?: (categoryId: ToolMeta['categoryId']) => void;
   children: React.ReactNode;
 }
 
@@ -57,69 +61,137 @@ export function ToolWorkbench({
   children,
 }: ToolWorkbenchProps) {
   const { isFavorite, toggleFavorite } = useToolkit();
+  const [helpOpen, setHelpOpen] = useState(false);
   const category = getCategoryById(tool.categoryId);
   const favorite = isFavorite(tool.id);
 
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-6">
-      <header className="no-print border-b border-slate-200 pb-5 dark:border-slate-800">
+    <div className="mx-auto w-full max-w-5xl space-y-7">
+      <header className="no-print border-b border-slate-200/80 pb-6 dark:border-slate-800/80">
         <nav
           aria-label="Breadcrumb"
-          className="mb-2.5 flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400"
+          className="mb-3 flex items-center gap-1.5 text-xs text-slate-400 dark:text-slate-500"
         >
-          <button
-            type="button"
-            onClick={onNavigateHome}
-            className="hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 dark:hover:text-slate-100"
-          >
-            {t('nav.allTools')}
-          </button>
-          <ChevronRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          {onNavigateHome ? (
+            <button
+              type="button"
+              onClick={onNavigateHome}
+              className="transition-colors hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900 dark:hover:text-slate-100 dark:focus-visible:outline-slate-200"
+            >
+              {t('nav.allTools')}
+            </button>
+          ) : (
+            <Link
+              href="/"
+              className="transition-colors hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900 dark:hover:text-slate-100 dark:focus-visible:outline-slate-200"
+            >
+              {t('nav.allTools')}
+            </Link>
+          )}
+          <ChevronRight className="h-3 w-3 shrink-0" aria-hidden="true" />
           {category && (
             <>
-              <button
-                type="button"
-                onClick={() => onSelectCategory(category.id)}
-                className="hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 dark:hover:text-slate-100"
-              >
-                {t(category.titleKey)}
-              </button>
-              <ChevronRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              {onSelectCategory ? (
+                <button
+                  type="button"
+                  onClick={() => onSelectCategory(category.id)}
+                  className="transition-colors hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900 dark:hover:text-slate-100 dark:focus-visible:outline-slate-200"
+                >
+                  {t(category.titleKey)}
+                </button>
+              ) : (
+                <span>{t(category.titleKey)}</span>
+              )}
+              <ChevronRight className="h-3 w-3 shrink-0" aria-hidden="true" />
             </>
           )}
-          <span className="font-medium text-slate-700 dark:text-slate-200">
-            {t(tool.titleKey)}
+          <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
+            {tool.slug}
           </span>
         </nav>
 
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="space-y-1">
-            <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
+        <div className="flex flex-wrap items-end justify-between gap-6">
+          <div className="max-w-2xl space-y-1.5">
+            <h1 className="font-display text-3xl tracking-tight text-slate-900 sm:text-4xl dark:text-slate-100">
               {t(tool.titleKey)}
             </h1>
-            <p className="text-sm text-slate-600 dark:text-slate-400">
+            <p className="text-sm leading-relaxed text-slate-500 dark:text-slate-400">
               {t(tool.descriptionKey)}
             </p>
           </div>
 
-          <button
-            type="button"
-            onClick={() => toggleFavorite(tool.id)}
-            aria-pressed={favorite}
-            aria-label={favorite ? t('action.removeFavorite') : t('action.addFavorite')}
-            className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 whitespace-nowrap ${
-              favorite
-                ? 'border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-800 dark:bg-blue-950/60 dark:text-blue-300'
-                : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700'
-            }`}
-          >
-            <Star
-              className={`h-3.5 w-3.5 ${favorite ? 'fill-current' : ''}`}
-              aria-hidden="true"
+          <div className="flex items-center gap-4 shrink-0">
+            <CategoryIllustration
+              categoryId={tool.categoryId}
+              className="hidden h-11 w-18 text-slate-700 sm:block dark:text-slate-300"
             />
-            <span>{favorite ? 'Favorited' : 'Favorite'}</span>
-          </button>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setHelpOpen((prev) => !prev)}
+                aria-expanded={helpOpen}
+                aria-controls={`tool-help-${tool.id}`}
+                aria-label={helpOpen ? t('action.hideHelp') : t('action.showHelp')}
+                title={t('action.showHelp')}
+                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900 whitespace-nowrap dark:focus-visible:outline-slate-100 ${
+                  helpOpen
+                    ? 'border-slate-900 bg-slate-900 text-[#FAF9F5] dark:border-slate-100 dark:bg-slate-100 dark:text-slate-900'
+                    : 'border-slate-200 bg-white/90 text-slate-600 hover:border-slate-300 hover:text-slate-900 dark:border-slate-800 dark:bg-[#171614] dark:text-slate-300 dark:hover:border-slate-700 dark:hover:text-slate-100'
+                }`}
+              >
+                <HelpCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Help</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => toggleFavorite(tool.id)}
+                aria-pressed={favorite}
+                aria-label={favorite ? t('action.removeFavorite') : t('action.addFavorite')}
+                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900 whitespace-nowrap dark:focus-visible:outline-slate-100 ${
+                  favorite
+                    ? 'border-[#C25934]/40 bg-[#C25934]/10 text-[#C25934] dark:border-[#E07A54]/40 dark:bg-[#E07A54]/15 dark:text-[#E07A54]'
+                    : 'border-slate-200 bg-white/90 text-slate-600 hover:border-slate-300 hover:text-slate-900 dark:border-slate-800 dark:bg-[#171614] dark:text-slate-300 dark:hover:border-slate-700 dark:hover:text-slate-100'
+                }`}
+              >
+                <Star
+                  className={`h-3.5 w-3.5 ${favorite ? 'fill-current' : ''}`}
+                  aria-hidden="true"
+                />
+                <span>{favorite ? 'Favorited' : 'Favorite'}</span>
+              </button>
+            </div>
+          </div>
         </div>
+
+        {helpOpen && tool.helpItems.length > 0 && (
+          <div
+            id={`tool-help-${tool.id}`}
+            role="region"
+            aria-label={t('action.showHelp')}
+            className="mt-5 rounded-2xl border border-slate-200/90 bg-white/90 p-4 text-xs text-slate-600 dark:border-slate-800 dark:bg-[#171614] dark:text-slate-300"
+          >
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <span className="font-mono text-[11px] font-medium tracking-wider text-slate-900 uppercase dark:text-slate-100">
+                {t('action.showHelp')}
+              </span>
+              <button
+                type="button"
+                onClick={() => setHelpOpen(false)}
+                aria-label={t('action.hideHelp')}
+                className="rounded-md p-0.5 text-slate-400 hover:bg-slate-100 hover:text-slate-800 dark:hover:bg-slate-800 dark:hover:text-slate-100"
+              >
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            </div>
+            <ul className="list-disc space-y-1.5 pl-4 leading-relaxed">
+              {tool.helpItems.map((tip, idx) => (
+                <li key={idx}>{tip}</li>
+              ))}
+            </ul>
+          </div>
+        )}
       </header>
 
       <div>{children}</div>
@@ -142,18 +214,18 @@ interface PanelCardProps {
 export function PanelCard({ title, meta, headerRight, children, className = '' }: PanelCardProps) {
   return (
     <section
-      className={`flex flex-col rounded-xl border border-slate-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-800/80 sm:p-5 ${className}`}
+      className={`flex flex-col rounded-2xl border border-slate-200/80 bg-white p-5 sm:p-6 dark:border-slate-800/90 dark:bg-[#171614] ${className}`}
     >
       {(title || meta || headerRight) && (
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-baseline gap-2">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-baseline gap-2.5">
             {title && (
-              <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+              <h2 className="text-sm font-medium tracking-tight text-slate-900 dark:text-slate-100">
                 {title}
               </h2>
             )}
             {meta && (
-              <span className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+              <span className="font-mono text-[11px] text-slate-400 tabular-nums dark:text-slate-500">
                 {meta}
               </span>
             )}
@@ -191,7 +263,7 @@ export function PrimaryButton({ children, className = '', ...props }: ButtonProp
     <button
       type="button"
       {...props}
-      className={`inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 dark:bg-blue-500 dark:hover:bg-blue-600 whitespace-nowrap shrink-0 ${className}`}
+      className={`inline-flex items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-2 text-xs font-medium text-[#FAF9F5] transition-colors hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-45 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900 dark:bg-[#FAF9F5] dark:text-slate-900 dark:hover:bg-slate-200 dark:focus-visible:outline-slate-100 whitespace-nowrap shrink-0 ${className}`}
     >
       {children}
     </button>
@@ -203,7 +275,7 @@ export function SecondaryButton({ children, className = '', ...props }: ButtonPr
     <button
       type="button"
       {...props}
-      className={`inline-flex items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 whitespace-nowrap shrink-0 ${className}`}
+      className={`inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200/90 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 transition-colors hover:border-slate-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-45 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900 dark:border-slate-800 dark:bg-[#1C1B18] dark:text-slate-200 dark:hover:border-slate-700 dark:hover:bg-slate-800 dark:focus-visible:outline-slate-200 whitespace-nowrap shrink-0 ${className}`}
     >
       {children}
     </button>
@@ -228,15 +300,15 @@ export function CopyButton({
         disabled={!value}
         aria-label={label}
         title={label}
-        className="inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white p-2 text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 dark:hover:text-slate-100"
+        className="inline-flex items-center justify-center rounded-lg border border-slate-200/90 bg-white p-1.5 text-slate-500 transition-colors hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-35 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900 dark:border-slate-800 dark:bg-[#1C1B18] dark:text-slate-400 dark:hover:border-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-100 dark:focus-visible:outline-slate-200"
       >
-        <Copy className="h-4 w-4" aria-hidden="true" />
+        <Copy className="h-3.5 w-3.5" aria-hidden="true" />
       </button>
     );
   }
   return (
     <SecondaryButton onClick={() => copy(value)} disabled={!value}>
-      <Copy className="h-4 w-4" aria-hidden="true" />
+      <Copy className="h-3.5 w-3.5" aria-hidden="true" />
       <span>{label}</span>
     </SecondaryButton>
   );
@@ -258,15 +330,15 @@ export function ClearButton({
         onClick={onClick}
         aria-label={label}
         title={label}
-        className="inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white p-2 text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 dark:hover:text-slate-100"
+        className="inline-flex items-center justify-center rounded-lg border border-slate-200/90 bg-white p-1.5 text-slate-500 transition-colors hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900 dark:border-slate-800 dark:bg-[#1C1B18] dark:text-slate-400 dark:hover:border-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-100 dark:focus-visible:outline-slate-200"
       >
-        <RotateCcw className="h-4 w-4" aria-hidden="true" />
+        <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
       </button>
     );
   }
   return (
     <SecondaryButton onClick={onClick}>
-      <RotateCcw className="h-4 w-4" aria-hidden="true" />
+      <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
       <span>{label}</span>
     </SecondaryButton>
   );
@@ -283,7 +355,7 @@ export function DownloadButton({
 }) {
   return (
     <SecondaryButton onClick={onClick} disabled={disabled}>
-      <Download className="h-4 w-4" aria-hidden="true" />
+      <Download className="h-3.5 w-3.5" aria-hidden="true" />
       <span>{label}</span>
     </SecondaryButton>
   );
@@ -292,7 +364,7 @@ export function DownloadButton({
 export function PrintButton({ label = t('action.print') }: { label?: string }) {
   return (
     <SecondaryButton onClick={() => window.print()}>
-      <Printer className="h-4 w-4" aria-hidden="true" />
+      <Printer className="h-3.5 w-3.5" aria-hidden="true" />
       <span>{label}</span>
     </SecondaryButton>
   );
@@ -335,9 +407,9 @@ export function StatusBanner({
 }
 
 export const inputClass =
-  'w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600/30 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-blue-500';
+  'w-full rounded-xl border border-slate-200/90 bg-[#FAF9F5]/70 px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 transition-colors focus:border-slate-500 focus:bg-white focus:outline-none dark:border-slate-800 dark:bg-[#121110] dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-slate-500 dark:focus:bg-[#1A1916]';
 
 export const textareaClass =
-  'w-full rounded-lg border border-slate-300 bg-white p-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600/30 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-blue-500';
+  'w-full rounded-xl border border-slate-200/90 bg-[#FAF9F5]/70 p-3.5 text-sm text-slate-900 placeholder:text-slate-400 transition-colors focus:border-slate-500 focus:bg-white focus:outline-none dark:border-slate-800 dark:bg-[#121110] dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-slate-500 dark:focus:bg-[#1A1916]';
 
 export const monoTextareaClass = `${textareaClass} font-mono text-xs leading-relaxed`;

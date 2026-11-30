@@ -105,8 +105,12 @@ export default function CsvViewerTool() {
   const { showToast } = useToolkit();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [rawText, setRawText] = useState(SAMPLE_CSV);
+  const [loadedFileName, setLoadedFileName] = useState<string | null>(null);
+  const [isDragging, setIsDragging] = useState(false);
   const [filterText, setFilterText] = useState('');
   const [removeEmptyRows, setRemoveEmptyRows] = useState(true);
+  const [trimCells, setTrimCells] = useState(true);
+  const [deduplicateRows, setDeduplicateRows] = useState(false);
   const [sortCol, setSortCol] = useState<number | null>(null);
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
   const [fileError, setFileError] = useState<string | null>(null);
@@ -114,20 +118,32 @@ export default function CsvViewerTool() {
   const parsed = useMemo(() => {
     if (!rawText.trim()) return { headers: [] as string[], rows: [] as string[][] };
     const delimiter = detectDelimiter(rawText);
-    const allRows = parseCsv(rawText, delimiter);
+    const rawRows = parseCsv(rawText, delimiter);
+    const allRows = trimCells
+      ? rawRows.map((r) => r.map((c) => c.trim()))
+      : rawRows;
     const filteredEmpty = removeEmptyRows
       ? allRows.filter((r) => r.some((cell) => cell.trim() !== ''))
       : allRows;
     if (filteredEmpty.length === 0) return { headers: [], rows: [] };
     const headers = filteredEmpty[0];
-    const body = filteredEmpty.slice(1).map((r) => {
+    let body = filteredEmpty.slice(1).map((r) => {
       if (r.length < headers.length) {
         return [...r, ...new Array<string>(headers.length - r.length).fill('')];
       }
       return r;
     });
+    if (deduplicateRows) {
+      const seen = new Set<string>();
+      body = body.filter((r) => {
+        const sig = JSON.stringify(r);
+        if (seen.has(sig)) return false;
+        seen.add(sig);
+        return true;
+      });
+    }
     return { headers, rows: body };
-  }, [rawText, removeEmptyRows]);
+  }, [rawText, removeEmptyRows, trimCells, deduplicateRows]);
 
   const filteredAndSortedRows = useMemo(() => {
     const query = filterText.trim().toLowerCase();
@@ -192,11 +208,19 @@ export default function CsvViewerTool() {
     const reader = new FileReader();
     reader.onload = () => {
       setRawText(typeof reader.result === 'string' ? reader.result : '');
+      setLoadedFileName(file.name);
       setSortCol(null);
       setFilterText('');
     };
     reader.onerror = () => setFileError('Could not read the selected file.');
     reader.readAsText(file);
+  };
+
+  const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    setIsDragging(false);
+    const dropped = e.dataTransfer.files?.[0];
+    handleFileUpload(dropped);
   };
 
   const cleanedCsv = useMemo(() => {
@@ -210,7 +234,7 @@ export default function CsvViewerTool() {
 
       <PanelCard
         title="CSV / TSV source"
-        meta={`${parsed.rows.length} rows · ${parsed.headers.length} columns`}
+        meta={`${parsed.rows.length} rows · ${parsed.headers.length} columns${loadedFileName ? ` · ${loadedFileName}` : ''}`}
         headerRight={
           <>
             <input
@@ -227,6 +251,41 @@ export default function CsvViewerTool() {
           </>
         }
       >
+        <div
+          onDragOver={(e) => {
+            e.preventDefault();
+            if (!isDragging) setIsDragging(true);
+          }}
+          onDragLeave={(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+              setIsDragging(false);
+            }
+          }}
+          onDrop={handleDrop}
+          className={`mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-dashed px-3.5 py-2.5 text-xs transition-colors ${
+            isDragging
+              ? 'border-blue-500 bg-blue-50 text-blue-800 dark:border-blue-400 dark:bg-blue-950/50 dark:text-blue-200'
+              : 'border-slate-300 bg-slate-50/70 text-slate-600 dark:border-slate-700 dark:bg-slate-900/50 dark:text-slate-400'
+          }`}
+        >
+          <div className="flex items-center gap-2">
+            <Upload className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span>
+              Drag and drop a <strong>.csv</strong> or <strong>.tsv</strong> file here, or{' '}
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="font-semibold text-blue-600 hover:underline dark:text-blue-400"
+              >
+                browse from your device
+              </button>
+            </span>
+          </div>
+          <span className="text-[11px] text-slate-400 dark:text-slate-500">
+            Processed locally (max 8 MB)
+          </span>
+        </div>
+
         <label htmlFor="csv-source" className="sr-only">
           CSV or TSV input
         </label>
@@ -236,6 +295,7 @@ export default function CsvViewerTool() {
           value={rawText}
           onChange={(e) => {
             setRawText(e.target.value);
+            setLoadedFileName(null);
             setSortCol(null);
           }}
           placeholder="Paste CSV or tab-separated data, or open a local file..."
@@ -255,15 +315,35 @@ export default function CsvViewerTool() {
               className={inputClass}
             />
           </div>
-          <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-slate-700 dark:text-slate-300">
-            <input
-              type="checkbox"
-              checked={removeEmptyRows}
-              onChange={(e) => setRemoveEmptyRows(e.target.checked)}
-              className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-600"
-            />
-            <span>Remove empty rows</span>
-          </label>
+          <div className="flex flex-wrap items-center gap-4">
+            <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-300">
+              <input
+                type="checkbox"
+                checked={removeEmptyRows}
+                onChange={(e) => setRemoveEmptyRows(e.target.checked)}
+                className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-600"
+              />
+              <span>Remove empty rows</span>
+            </label>
+            <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-300">
+              <input
+                type="checkbox"
+                checked={trimCells}
+                onChange={(e) => setTrimCells(e.target.checked)}
+                className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-600"
+              />
+              <span>Trim whitespace</span>
+            </label>
+            <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-300">
+              <input
+                type="checkbox"
+                checked={deduplicateRows}
+                onChange={(e) => setDeduplicateRows(e.target.checked)}
+                className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-600"
+              />
+              <span>Remove duplicates</span>
+            </label>
+          </div>
         </div>
       </PanelCard>
 
@@ -342,10 +422,13 @@ export default function CsvViewerTool() {
                       {sum.header}
                     </div>
                     <div className="mt-1.5 grid grid-cols-2 gap-x-3 gap-y-1 font-mono text-slate-600 tabular-nums dark:text-slate-300">
+                      <span>Count: {sum.count.toLocaleString()}</span>
                       <span>Sum: {sum.sum.toLocaleString(undefined, { maximumFractionDigits: 2 })}</span>
                       <span>Avg: {sum.avg.toLocaleString(undefined, { maximumFractionDigits: 2 })}</span>
-                      <span>Min: {sum.min.toLocaleString(undefined, { maximumFractionDigits: 2 })}</span>
-                      <span>Max: {sum.max.toLocaleString(undefined, { maximumFractionDigits: 2 })}</span>
+                      <span>
+                        Min/Max: {sum.min.toLocaleString(undefined, { maximumFractionDigits: 2 })} /{' '}
+                        {sum.max.toLocaleString(undefined, { maximumFractionDigits: 2 })}
+                      </span>
                     </div>
                   </div>
                 )
@@ -367,6 +450,7 @@ export default function CsvViewerTool() {
         <SecondaryButton
           onClick={() => {
             setRawText(SAMPLE_CSV);
+            setLoadedFileName(null);
             setFilterText('');
             setSortCol(null);
           }}
@@ -376,6 +460,7 @@ export default function CsvViewerTool() {
         <ClearButton
           onClick={() => {
             setRawText('');
+            setLoadedFileName(null);
             setFilterText('');
             setSortCol(null);
           }}

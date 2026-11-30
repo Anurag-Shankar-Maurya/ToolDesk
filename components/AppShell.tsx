@@ -1,15 +1,15 @@
 'use client';
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
+import { usePathname, useRouter } from 'next/navigation';
 import { motion } from 'motion/react';
 import {
   ChevronDown,
   ChevronRight,
-  Home,
   Menu,
   Moon,
   Search,
-  ShieldCheck,
   Sun,
   X,
 } from 'lucide-react';
@@ -19,29 +19,26 @@ import {
   CATEGORIES,
   TOOLS,
   getCategoryById,
-  getToolById,
+  getToolBySlug,
   type AudienceGroup,
   type CategoryId,
 } from '@/lib/tools-registry';
 import { useToolkit } from '@/components/ToolkitContext';
-import { HomeView, TOOL_ICONS } from '@/components/HomeView';
-import { PrivacyView } from '@/components/PrivacyView';
-import { ToolWorkbench } from '@/components/ToolUI';
-import { ToolRenderer } from '@/components/ToolRenderer';
+import { BrandMark, CategoryIllustration } from '@/components/Illustrations';
 import { PWAInstallButton } from '@/components/PWAInstallButton';
 import { OfflineIndicator } from '@/components/OfflineIndicator';
 
-type ActiveRoute =
-  | { view: 'home' }
-  | { view: 'privacy' }
-  | { view: 'tool'; toolId: string };
-
-export function AppShell() {
-  const { theme, toggleTheme, recordRecent } = useToolkit();
-  const [route, setRoute] = useState<ActiveRoute>({ view: 'home' });
-  const [searchQuery, setSearchQuery] = useState('');
-  const [audienceFilter, setAudienceFilter] = useState<'all' | AudienceGroup>('all');
-  const [activeCategory, setActiveCategory] = useState<CategoryId | null>(null);
+export function AppShell({ children }: { children: React.ReactNode }) {
+  const router = useRouter();
+  const pathname = usePathname() || '/';
+  const {
+    theme,
+    toggleTheme,
+    audienceFilter,
+    setAudienceFilter,
+    activeCategory,
+    setActiveCategory,
+  } = useToolkit();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchModalOpen, setSearchModalOpen] = useState(false);
   const [modalQuery, setModalQuery] = useState('');
@@ -56,63 +53,24 @@ export function AppShell() {
 
   const modalInputRef = useRef<HTMLInputElement>(null);
 
-  const openTool = (toolId: string) => {
-    setRoute({ view: 'tool', toolId });
-    recordRecent(toolId);
+  const openToolSlug = (slug: string) => {
     setMobileMenuOpen(false);
     setSearchModalOpen(false);
     setModalQuery('');
-    if (typeof window !== 'undefined') {
-      window.history.pushState(null, '', `#tool=${toolId}`);
-      window.scrollTo({ top: 0, behavior: 'auto' });
-    }
+    router.push(slug);
   };
 
-  const navigateHome = (audience: 'all' | AudienceGroup = 'all', category: CategoryId | null = null) => {
-    setRoute({ view: 'home' });
+  const navigateHome = (
+    audience: 'all' | AudienceGroup = 'all',
+    category: CategoryId | null = null
+  ) => {
     setAudienceFilter(audience);
     setActiveCategory(category);
     setMobileMenuOpen(false);
-    if (typeof window !== 'undefined') {
-      window.history.pushState(null, '', window.location.pathname);
-      window.scrollTo({ top: 0, behavior: 'auto' });
+    if (pathname !== '/') {
+      router.push('/');
     }
   };
-
-  const openPrivacy = () => {
-    setRoute({ view: 'privacy' });
-    setMobileMenuOpen(false);
-    if (typeof window !== 'undefined') {
-      window.history.pushState(null, '', '#privacy');
-      window.scrollTo({ top: 0, behavior: 'auto' });
-    }
-  };
-
-  // Sync URL hash on initial load, popstate & hashchange
-  useEffect(() => {
-    const syncFromHash = () => {
-      const hash = window.location.hash.replace(/^#/, '');
-      if (hash === 'privacy') {
-        setRoute({ view: 'privacy' });
-      } else if (hash.startsWith('tool=')) {
-        const id = hash.slice(5);
-        if (getToolById(id)) {
-          setRoute({ view: 'tool', toolId: id });
-          recordRecent(id);
-        }
-      } else {
-        setRoute({ view: 'home' });
-      }
-    };
-    const timer = window.setTimeout(syncFromHash, 0);
-    window.addEventListener('hashchange', syncFromHash);
-    window.addEventListener('popstate', syncFromHash);
-    return () => {
-      window.clearTimeout(timer);
-      window.removeEventListener('hashchange', syncFromHash);
-      window.removeEventListener('popstate', syncFromHash);
-    };
-  }, [recordRecent]);
 
   // Global keyboard shortcuts: Ctrl/Cmd+K or / opens quick switcher, Esc closes overlays
   useEffect(() => {
@@ -158,85 +116,67 @@ export function AppShell() {
         t(tool.titleKey).toLowerCase().includes(q) ||
         t(tool.descriptionKey).toLowerCase().includes(q) ||
         (cat ? t(cat.titleKey).toLowerCase().includes(q) : false) ||
+        tool.slug.toLowerCase().includes(q) ||
         tool.keywords.some((k) => k.includes(q))
       );
     });
   }, [modalQuery]);
 
-  const activeTool = route.view === 'tool' ? getToolById(route.toolId) : undefined;
+  const activeTool = getToolBySlug(pathname);
+  const isHome = pathname === '/';
+  const isPrivacy = pathname === '/privacy';
+  const showDesktopRail = Boolean(activeTool);
 
   const sidebarContent = (
-    <div className="flex h-full flex-col justify-between p-4">
-      <div className="space-y-4 overflow-y-auto">
-        <div className="space-y-1">
-          <button
-            type="button"
-            onClick={() => navigateHome('all', null)}
-            className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm font-medium transition-colors ${
-              route.view === 'home' && !activeCategory && audienceFilter === 'all'
-                ? 'bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300'
-                : 'text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
-            }`}
-          >
-            <Home className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>{t('nav.allTools')}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={openPrivacy}
-            className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm font-medium transition-colors ${
-              route.view === 'privacy'
-                ? 'bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300'
-                : 'text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
-            }`}
-          >
-            <ShieldCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>{t('nav.privacy')}</span>
-          </button>
-        </div>
-
-        <nav aria-label="Tool categories" className="space-y-2 border-t border-slate-200 pt-3 dark:border-slate-800">
+    <div className="flex h-full flex-col justify-between px-4 py-5">
+      <div className="space-y-5 overflow-y-auto pr-1">
+        <nav aria-label="Tool categories" className="space-y-4">
           {CATEGORIES.map((cat) => {
             const catTools = TOOLS.filter((tool) => tool.categoryId === cat.id);
             const isOpen = expandedCats[cat.id] ?? true;
             return (
-              <div key={cat.id} className="space-y-1">
+              <div key={cat.id} className="space-y-1.5">
                 <button
                   type="button"
                   onClick={() =>
                     setExpandedCats((prev) => ({ ...prev, [cat.id]: !isOpen }))
                   }
                   aria-expanded={isOpen}
-                  className="flex w-full items-center justify-between rounded-md px-2 py-1.5 text-left text-xs font-semibold text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
+                  className="flex w-full items-center justify-between px-2 py-1 text-left text-[10px] font-semibold tracking-[0.14em] text-slate-400 uppercase transition-colors hover:text-slate-800 dark:text-slate-500 dark:hover:text-slate-200"
                 >
                   <span className="truncate">{t(cat.titleKey)}</span>
                   {isOpen ? (
-                    <ChevronDown className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <ChevronDown className="h-3 w-3 shrink-0" aria-hidden="true" />
                   ) : (
-                    <ChevronRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <ChevronRight className="h-3 w-3 shrink-0" aria-hidden="true" />
                   )}
                 </button>
 
                 {isOpen && (
-                  <ul className="space-y-0.5 pl-1">
+                  <ul className="space-y-0.5">
                     {catTools.map((tool) => {
-                      const active = route.view === 'tool' && route.toolId === tool.id;
-                      const Icon = TOOL_ICONS[tool.id];
+                      const active = activeTool?.id === tool.id;
                       return (
                         <li key={tool.id}>
-                          <button
-                            type="button"
-                            onClick={() => openTool(tool.id)}
-                            className={`flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-xs transition-colors ${
+                          <Link
+                            href={tool.slug}
+                            onClick={() => setMobileMenuOpen(false)}
+                            className={`flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs transition-colors ${
                               active
-                                ? 'bg-blue-600 font-medium text-white dark:bg-blue-500'
-                                : 'text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
+                                ? 'bg-slate-200/60 font-medium text-slate-900 dark:bg-slate-800/80 dark:text-slate-100'
+                                : 'text-slate-600 hover:bg-slate-100/80 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800/40 dark:hover:text-slate-100'
                             }`}
                           >
-                            {Icon && <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
+                            <span
+                              aria-hidden="true"
+                              className={`h-1.5 w-1.5 shrink-0 rounded-full transition-colors ${
+                                active
+                                  ? 'bg-[#C25934] dark:bg-[#E07A54]'
+                                  : 'bg-transparent'
+                              }`}
+                            />
                             <span className="truncate">{t(tool.titleKey)}</span>
-                          </button>
+                          </Link>
                         </li>
                       );
                     })}
@@ -248,25 +188,7 @@ export function AppShell() {
         </nav>
       </div>
 
-      <div className="mt-4 space-y-2 border-t border-slate-200 pt-3 dark:border-slate-800">
-        <button
-          type="button"
-          onClick={toggleTheme}
-          className="flex w-full items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
-        >
-          {theme === 'dark' ? (
-            <>
-              <Sun className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span>{t('theme.switchToLight')}</span>
-            </>
-          ) : (
-            <>
-              <Moon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span>{t('theme.switchToDark')}</span>
-            </>
-          )}
-        </button>
-
+      <div className="mt-4 space-y-2 border-t border-slate-200/80 pt-3 dark:border-slate-800">
         <PWAInstallButton />
       </div>
     </div>
@@ -274,114 +196,128 @@ export function AppShell() {
 
   return (
     <div className="flex min-h-screen flex-col">
-      {/* 3-Zone Top Bar */}
-      <header className="no-print sticky top-0 z-30 flex items-center justify-between gap-8 border-b border-slate-200 bg-white/95 px-4 py-3 backdrop-blur-xs sm:px-6 dark:border-slate-800 dark:bg-slate-900/95">
-        {/* Zone 1: Brand Wordmark (+ mobile menu button) */}
-        <div className="flex items-center gap-3 shrink-0">
-          <button
-            type="button"
-            onClick={() => setMobileMenuOpen(true)}
-            aria-label={t('nav.openMenu')}
-            className="rounded-lg p-1.5 text-slate-600 hover:bg-slate-100 hover:text-slate-900 lg:hidden dark:text-slate-300 dark:hover:bg-slate-800"
-          >
-            <Menu className="h-5 w-5" aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            onClick={() => navigateHome('all', null)}
-            className="text-base font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 dark:text-slate-100"
-          >
-            {siteConfig.name}
-          </button>
-        </div>
+      {/* Minimalist Hairline Header */}
+      <header className="no-print sticky top-0 z-30 border-b border-slate-200/75 bg-[#FAF9F5]/85 backdrop-blur-md dark:border-slate-800/80 dark:bg-[#111110]/85">
+        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-6 px-4 sm:px-8">
+          {/* Left: Brand Signature */}
+          <div className="flex items-center gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(true)}
+              aria-label={t('nav.openMenu')}
+              className="rounded-lg p-1.5 text-slate-600 hover:bg-slate-200/60 hover:text-slate-900 lg:hidden dark:text-slate-300 dark:hover:bg-slate-800"
+            >
+              <Menu className="h-4 w-4" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              onClick={() => navigateHome('all', null)}
+              className="group inline-flex items-center gap-2.5 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-slate-900 dark:focus-visible:outline-slate-100"
+            >
+              <BrandMark className="h-5 w-5 text-slate-900 transition-transform duration-200 group-hover:-rotate-3 dark:text-slate-100" />
+              <span className="font-display text-2xl tracking-tight text-slate-900 whitespace-nowrap dark:text-slate-100">
+                {siteConfig.name}
+              </span>
+            </button>
+          </div>
 
-        {/* Zone 2: 4 Single-Line Nav Links */}
-        <nav
-          aria-label="Primary navigation"
-          className="hidden md:flex items-center gap-6 text-sm font-medium text-slate-600 dark:text-slate-300"
-        >
-          <button
-            type="button"
-            onClick={() => navigateHome('all', null)}
-            className="hover:text-slate-900 hover:underline underline-offset-4 whitespace-nowrap shrink-0 dark:hover:text-slate-100"
+          {/* Center: Quiet Editorial Nav */}
+          <nav
+            aria-label="Primary navigation"
+            className="hidden md:flex items-center gap-7 text-xs font-medium tracking-wide text-slate-500 dark:text-slate-400"
           >
-            {t('nav.allTools')}
-          </button>
-          <button
-            type="button"
-            onClick={() => navigateHome('office', null)}
-            className="hover:text-slate-900 hover:underline underline-offset-4 whitespace-nowrap shrink-0 dark:hover:text-slate-100"
-          >
-            {t('nav.office')}
-          </button>
-          <button
-            type="button"
-            onClick={() => navigateHome('developer', null)}
-            className="hover:text-slate-900 hover:underline underline-offset-4 whitespace-nowrap shrink-0 dark:hover:text-slate-100"
-          >
-            {t('nav.developer')}
-          </button>
-          <button
-            type="button"
-            onClick={openPrivacy}
-            className="hover:text-slate-900 hover:underline underline-offset-4 whitespace-nowrap shrink-0 dark:hover:text-slate-100"
-          >
-            {t('nav.privacy')}
-          </button>
-        </nav>
+            <button
+              type="button"
+              onClick={() => navigateHome('all', null)}
+              className={`transition-colors whitespace-nowrap ${
+                isHome && audienceFilter === 'all' && !activeCategory
+                  ? 'text-slate-900 dark:text-slate-100'
+                  : 'hover:text-slate-900 dark:hover:text-slate-100'
+              }`}
+            >
+              {t('nav.allTools')}
+            </button>
+            <button
+              type="button"
+              onClick={() => navigateHome('office', null)}
+              className={`transition-colors whitespace-nowrap ${
+                isHome && audienceFilter === 'office'
+                  ? 'text-slate-900 dark:text-slate-100'
+                  : 'hover:text-slate-900 dark:hover:text-slate-100'
+              }`}
+            >
+              {t('nav.office')}
+            </button>
+            <button
+              type="button"
+              onClick={() => navigateHome('developer', null)}
+              className={`transition-colors whitespace-nowrap ${
+                isHome && audienceFilter === 'developer'
+                  ? 'text-slate-900 dark:text-slate-100'
+                  : 'hover:text-slate-900 dark:hover:text-slate-100'
+              }`}
+            >
+              {t('nav.developer')}
+            </button>
+            <Link
+              href="/privacy"
+              className={`transition-colors whitespace-nowrap ${
+                isPrivacy
+                  ? 'text-slate-900 dark:text-slate-100'
+                  : 'hover:text-slate-900 dark:hover:text-slate-100'
+              }`}
+            >
+              {t('nav.privacy')}
+            </Link>
+          </nav>
 
-        {/* Zone 3: 1 Primary Action */}
-        <div className="shrink-0">
-          <button
-            type="button"
-            onClick={() => setSearchModalOpen(true)}
-            className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-3.5 py-2 text-xs font-medium text-white transition-colors hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 dark:bg-blue-500 dark:hover:bg-blue-600 whitespace-nowrap shrink-0"
-          >
-            <Search className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            <span>{t('nav.searchTrigger')}</span>
-          </button>
+          {/* Right: Minimal Quick Search + Theme */}
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setSearchModalOpen(true)}
+              className="inline-flex items-center gap-2.5 rounded-full border border-slate-200/90 bg-white/80 px-3 py-1.5 text-xs text-slate-500 transition-colors hover:border-slate-300 hover:bg-white hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900 dark:border-slate-800 dark:bg-[#171614] dark:text-slate-400 dark:hover:border-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-100 dark:focus-visible:outline-slate-200"
+            >
+              <Search className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span className="hidden sm:inline">{t('nav.searchTrigger')}</span>
+              <kbd className="hidden rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono text-[10px] text-slate-400 sm:inline dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400">
+                /
+              </kbd>
+            </button>
+
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-label={theme === 'dark' ? t('theme.switchToLight') : t('theme.switchToDark')}
+              title={theme === 'dark' ? t('theme.switchToLight') : t('theme.switchToDark')}
+              className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-200/90 bg-white/80 text-slate-600 transition-colors hover:border-slate-300 hover:bg-white hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900 dark:border-slate-800 dark:bg-[#171614] dark:text-slate-300 dark:hover:border-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-100 dark:focus-visible:outline-slate-200"
+            >
+              {theme === 'dark' ? (
+                <Sun className="h-3.5 w-3.5" aria-hidden="true" />
+              ) : (
+                <Moon className="h-3.5 w-3.5" aria-hidden="true" />
+              )}
+            </button>
+          </div>
         </div>
       </header>
 
-      {/* Main Workspace: Left Sidebar + Viewport */}
+      {/* Main Workspace: Slim Index Rail only on Tool Pages; full breathing canvas on Home/Privacy */}
       <div className="flex flex-1">
-        <aside className="no-print hidden w-60 shrink-0 border-r border-slate-200 bg-white lg:block dark:border-slate-800 dark:bg-slate-900">
-          <div className="sticky top-[57px] h-[calc(100vh-57px)]">{sidebarContent}</div>
-        </aside>
+        {showDesktopRail && (
+          <aside className="no-print hidden w-56 shrink-0 border-r border-slate-200/75 lg:block dark:border-slate-800/80">
+            <div className="sticky top-14 h-[calc(100vh-3.5rem)]">{sidebarContent}</div>
+          </aside>
+        )}
 
-        <main className="min-w-0 flex-1 px-4 py-6 sm:px-8 sm:py-8">
+        <main className="min-w-0 flex-1 px-4 py-8 sm:px-8 sm:py-10">
           <motion.div
-            key={route.view === 'tool' ? route.toolId : route.view}
-            initial={{ opacity: 0, y: 4 }}
+            key={pathname}
+            initial={{ opacity: 0, y: 5 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.15, ease: [0.16, 1, 0.3, 1] }}
+            transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
           >
-            {route.view === 'home' && (
-              <HomeView
-                searchQuery={searchQuery}
-                onSearchChange={setSearchQuery}
-                audienceFilter={audienceFilter}
-                onAudienceChange={setAudienceFilter}
-                activeCategory={activeCategory}
-                onClearCategory={() => setActiveCategory(null)}
-                onOpenTool={openTool}
-                onOpenPrivacy={openPrivacy}
-              />
-            )}
-
-            {route.view === 'privacy' && (
-              <PrivacyView onBackHome={() => navigateHome('all', null)} />
-            )}
-
-            {route.view === 'tool' && activeTool && (
-              <ToolWorkbench
-                tool={activeTool}
-                onNavigateHome={() => navigateHome('all', null)}
-                onSelectCategory={(catId) => navigateHome('all', catId)}
-              >
-                <ToolRenderer toolId={activeTool.id} />
-              </ToolWorkbench>
-            )}
+            {children}
           </motion.div>
         </main>
       </div>
@@ -395,19 +331,20 @@ export function AppShell() {
           aria-label="Mobile navigation"
         >
           <div
-            className="fixed inset-0 bg-slate-950/50"
+            className="fixed inset-0 bg-slate-950/40 backdrop-blur-[2px]"
             onClick={() => setMobileMenuOpen(false)}
           />
-          <div className="relative z-10 flex w-72 max-w-[85vw] flex-col bg-white shadow-lg dark:bg-slate-900">
-            <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3 dark:border-slate-800">
-              <span className="text-sm font-bold text-slate-900 dark:text-slate-100">
+          <div className="relative z-10 flex w-72 max-w-[85vw] flex-col bg-[#FAF9F5] shadow-xl dark:bg-[#141413]">
+            <div className="flex items-center justify-between border-b border-slate-200/80 px-4 py-3.5 dark:border-slate-800">
+              <span className="inline-flex items-center gap-2 font-display text-xl text-slate-900 dark:text-slate-100">
+                <BrandMark className="h-4 w-4" />
                 {siteConfig.name}
               </span>
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen(false)}
                 aria-label={t('nav.closeMenu')}
-                className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
+                className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-200/60 dark:text-slate-400 dark:hover:bg-slate-800"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -420,17 +357,17 @@ export function AppShell() {
       {/* Quick Search / Command Switcher Modal */}
       {searchModalOpen && (
         <div
-          className="no-print fixed inset-0 z-50 flex items-start justify-center bg-slate-950/50 p-4 pt-16 sm:pt-24"
+          className="no-print fixed inset-0 z-50 flex items-start justify-center bg-slate-950/40 p-4 pt-16 backdrop-blur-[2px] sm:pt-24"
           role="dialog"
           aria-modal="true"
           aria-labelledby="quick-search-title"
           onClick={() => setSearchModalOpen(false)}
         >
           <div
-            className="w-full max-w-lg overflow-hidden rounded-xl border border-slate-200 bg-white shadow-lg dark:border-slate-700 dark:bg-slate-900"
+            className="w-full max-w-lg overflow-hidden rounded-2xl border border-slate-200 bg-[#FAF9F5] shadow-2xl dark:border-slate-800 dark:bg-[#161513]"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center gap-2.5 border-b border-slate-200 px-4 py-3 dark:border-slate-800">
+            <div className="flex items-center gap-3 border-b border-slate-200/80 px-4 py-3.5 dark:border-slate-800">
               <Search className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
               <h2 id="quick-search-title" className="sr-only">
                 {t('search.modalTitle')}
@@ -442,7 +379,7 @@ export function AppShell() {
                 onChange={(e) => setModalQuery(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' && modalMatches.length > 0) {
-                    openTool(modalMatches[0].id);
+                    openToolSlug(modalMatches[0].slug);
                   }
                 }}
                 placeholder={t('search.modalPlaceholder')}
@@ -452,7 +389,7 @@ export function AppShell() {
                 type="button"
                 onClick={() => setSearchModalOpen(false)}
                 aria-label={t('pwa.close')}
-                className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800"
+                className="rounded-lg p-1 text-slate-400 hover:bg-slate-200/60 hover:text-slate-700 dark:hover:bg-slate-800"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -467,27 +404,29 @@ export function AppShell() {
                 <ul className="space-y-0.5">
                   {modalMatches.map((tool) => {
                     const cat = getCategoryById(tool.categoryId);
-                    const Icon = TOOL_ICONS[tool.id];
                     return (
                       <li key={tool.id}>
                         <button
                           type="button"
-                          onClick={() => openTool(tool.id)}
-                          className="flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-left hover:bg-slate-100 focus-visible:bg-slate-100 focus-visible:outline-none dark:hover:bg-slate-800 dark:focus-visible:bg-slate-800"
+                          onClick={() => openToolSlug(tool.slug)}
+                          className="flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-white focus-visible:bg-white focus-visible:outline-none dark:hover:bg-slate-800/80 dark:focus-visible:bg-slate-800/80"
                         >
-                          <div className="flex min-w-0 items-center gap-2.5">
-                            {Icon && (
-                              <Icon
-                                className="h-4 w-4 shrink-0 text-slate-500 dark:text-slate-400"
-                                aria-hidden="true"
-                              />
-                            )}
-                            <span className="truncate text-sm font-medium text-slate-900 dark:text-slate-100">
-                              {t(tool.titleKey)}
-                            </span>
+                          <div className="flex min-w-0 items-center gap-3">
+                            <CategoryIllustration
+                              categoryId={tool.categoryId}
+                              className="h-6 w-9 shrink-0 text-slate-700 dark:text-slate-300"
+                            />
+                            <div className="min-w-0">
+                              <div className="truncate text-sm font-medium text-slate-900 dark:text-slate-100">
+                                {t(tool.titleKey)}
+                              </div>
+                              <div className="truncate text-[11px] text-slate-500 dark:text-slate-400">
+                                {cat ? t(cat.titleKey) : ''}
+                              </div>
+                            </div>
                           </div>
-                          <span className="shrink-0 text-xs text-slate-500 dark:text-slate-400">
-                            {cat ? t(cat.titleKey) : ''}
+                          <span className="shrink-0 font-mono text-[11px] text-slate-400 dark:text-slate-500">
+                            {tool.slug}
                           </span>
                         </button>
                       </li>
@@ -497,7 +436,7 @@ export function AppShell() {
               )}
             </div>
 
-            <div className="flex items-center justify-between border-t border-slate-200 bg-slate-50 px-4 py-2 text-xs text-slate-500 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-400">
+            <div className="flex items-center justify-between border-t border-slate-200/80 bg-white/60 px-4 py-2 text-[11px] text-slate-400 dark:border-slate-800 dark:bg-slate-950/50 dark:text-slate-500">
               <span>{t('search.enterHint')}</span>
               <span>{t('search.escapeHint')}</span>
             </div>

@@ -6,6 +6,7 @@ const KEYS = {
   recents: 'toolkit_recents',
   todos: 'toolkit_todos',
   invoice: 'toolkit_invoice_draft',
+  holidays: 'toolkit_holidays',
 } as const;
 
 function isBrowser(): boolean {

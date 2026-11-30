@@ -2,22 +2,67 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+@theme {
+  --font-display: var(--font-display), Georgia, Cambria, "Times New Roman", Times, serif;
+  --font-sans: var(--font-sans), ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  /* Harmonize slate toward warm architectural stone-graphite for calm minimalism */
+  --color-slate-50: #F7F6F2;
+  --color-slate-100: #EFECE6;
+  --color-slate-200: #E4E0D8;
+  --color-slate-300: #D0CBC0;
+  --color-slate-400: #9C968B;
+  --color-slate-500: #6E6A61;
+  --color-slate-600: #524E47;
+  --color-slate-700: #3A3833;
+  --color-slate-800: #22211E;
+  --color-slate-900: #161513;
+  --color-slate-950: #0D0D0C;
+
+  /* Harmonize interactive accent scale to warm architectural terracotta */
+  --color-blue-50: #FBF2EE;
+  --color-blue-100: #F6E2D9;
+  --color-blue-200: #ECC3B2;
+  --color-blue-300: #DF9E84;
+  --color-blue-400: #D87B57;
+  --color-blue-500: #C9643E;
+  --color-blue-600: #B8502B;
+  --color-blue-700: #963E1F;
+  --color-blue-800: #77321A;
+  --color-blue-900: #5C2716;
+  --color-blue-950: #33140B;
+}
+
 :root {
-  --toolkit-accent: #2563eb;
-  --toolkit-accent-hover: #1d4ed8;
-  --toolkit-surface-bg: #f8fafc;
+  color-scheme: light;
+  --toolkit-accent: #C25934;
+  --toolkit-accent-soft: rgba(194, 89, 52, 0.14);
+  --toolkit-surface-bg: #FAF9F5;
 }
 
 .dark {
-  --toolkit-accent: #3b82f6;
-  --toolkit-accent-hover: #2563eb;
-  --toolkit-surface-bg: #0f172a;
+  color-scheme: dark;
+  --toolkit-accent: #E07A54;
+  --toolkit-accent-soft: rgba(224, 122, 84, 0.18);
+  --toolkit-surface-bg: #111110;
 }
 
 @layer base {
   html {
     font-family: var(--font-sans), ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     scroll-behavior: smooth;
+    letter-spacing: -0.008em;
+  }
+
+  input[type="checkbox"],
+  input[type="radio"],
+  input[type="range"] {
+    accent-color: var(--toolkit-accent);
+  }
+
+  .font-display {
+    font-family: var(--font-display), Georgia, Cambria, "Times New Roman", serif;
   }
 
   code,

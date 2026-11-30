@@ -1,9 +1,20 @@
 import type { Metadata, Viewport } from 'next';
-import { Plus_Jakarta_Sans, JetBrains_Mono } from 'next/font/google';
+import { Instrument_Serif, DM_Sans, JetBrains_Mono } from 'next/font/google';
 import './globals.css';
 import { siteConfig } from '@/config/site';
+import { ToolkitProvider } from '@/components/ToolkitContext';
+import { ServiceWorkerRegistrar } from '@/components/ServiceWorkerRegistrar';
+import { AppShell } from '@/components/AppShell';
 
-const plusJakartaSans = Plus_Jakarta_Sans({
+const instrumentSerif = Instrument_Serif({
+  subsets: ['latin'],
+  weight: '400',
+  style: ['normal', 'italic'],
+  variable: '--font-display',
+  display: 'swap',
+});
+
+const dmSans = DM_Sans({
   subsets: ['latin'],
   weight: ['400', '500', '600', '700'],
   variable: '--font-sans',
@@ -54,14 +65,17 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html
       lang="en"
-      className={`${plusJakartaSans.variable} ${jetbrainsMono.variable}`}
+      className={`${instrumentSerif.variable} ${dmSans.variable} ${jetbrainsMono.variable}`}
       suppressHydrationWarning
     >
       <body
-        className="min-h-screen bg-slate-50 text-slate-900 antialiased dark:bg-slate-900 dark:text-slate-100"
+        className="min-h-screen bg-[#FAF9F5] text-slate-900 antialiased selection:bg-amber-200/70 selection:text-slate-900 dark:bg-[#111110] dark:text-slate-100 dark:selection:bg-amber-500/30 dark:selection:text-slate-100"
         suppressHydrationWarning
       >
-        {children}
+        <ToolkitProvider>
+          <ServiceWorkerRegistrar />
+          <AppShell>{children}</AppShell>
+        </ToolkitProvider>
       </body>
     </html>
   );

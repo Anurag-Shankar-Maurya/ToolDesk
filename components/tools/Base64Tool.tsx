@@ -24,9 +24,16 @@ function encodeBase64Utf8(text: string, urlSafe: boolean): string {
   return urlSafe ? b64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '') : b64;
 }
 
-function decodeBase64Utf8(input: string): string {
-  const normalized = input.trim().replace(/-/g, '+').replace(/_/g, '/');
+function decodeBase64Utf8(input: string, urlSafe: boolean): string {
+  const trimmed = input.trim();
+  if (!urlSafe && /[-_]/.test(trimmed)) {
+    throw new Error('Contains URL-safe characters (- or _). Enable URL-safe mode to decode.');
+  }
+  const normalized = trimmed.replace(/-/g, '+').replace(/_/g, '/').replace(/\s+/g, '');
   const pad = normalized.length % 4;
+  if (pad === 1) {
+    throw new Error('Invalid Base64 string length.');
+  }
   const padded = pad ? normalized + '='.repeat(4 - pad) : normalized;
   const binary = atob(padded);
   const bytes = new Uint8Array(binary.length);
@@ -45,12 +52,17 @@ export default function Base64Tool() {
     if (!input) return { output: '', error: null };
     try {
       const output =
-        mode === 'encode' ? encodeBase64Utf8(input, urlSafe) : decodeBase64Utf8(input);
+        mode === 'encode'
+          ? encodeBase64Utf8(input, urlSafe)
+          : decodeBase64Utf8(input, urlSafe);
       return { output, error: null };
-    } catch {
+    } catch (err) {
       return {
         output: '',
-        error: 'Input is not valid Base64 or valid UTF-8 encoded text.',
+        error:
+          err instanceof Error && err.message.includes('URL-safe')
+            ? err.message
+            : 'Input is not valid Base64 or valid UTF-8 encoded text.',
       };
     }
   }, [input, mode, urlSafe]);
@@ -85,17 +97,15 @@ export default function Base64Tool() {
           </button>
         </div>
 
-        {mode === 'encode' && (
-          <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-slate-700 dark:text-slate-300">
-            <input
-              type="checkbox"
-              checked={urlSafe}
-              onChange={(e) => setUrlSafe(e.target.checked)}
-              className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-600"
-            />
-            <span>URL-safe (- and _, no =)</span>
-          </label>
-        )}
+        <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-slate-700 dark:text-slate-300">
+          <input
+            type="checkbox"
+            checked={urlSafe}
+            onChange={(e) => setUrlSafe(e.target.checked)}
+            className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-600"
+          />
+          <span>URL-safe Base64 (- and _, optional =)</span>
+        </label>
       </div>
 
       {result.error && <StatusBanner tone="error" message={result.error} />}

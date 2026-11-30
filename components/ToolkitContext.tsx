@@ -21,6 +21,7 @@ import {
   type ThemePreference,
 } from '@/lib/storage';
 import { t } from '@/lib/i18n';
+import type { AudienceGroup, CategoryId } from '@/lib/tools-registry';
 
 export interface ToastMessage {
   id: number;
@@ -38,6 +39,12 @@ interface ToolkitContextValue {
   recordRecent: (toolId: string) => void;
   showToast: (text: string, tone?: 'success' | 'error') => void;
   clearAllUserData: () => void;
+  searchQuery: string;
+  setSearchQuery: (q: string) => void;
+  audienceFilter: 'all' | AudienceGroup;
+  setAudienceFilter: (a: 'all' | AudienceGroup) => void;
+  activeCategory: CategoryId | null;
+  setActiveCategory: (c: CategoryId | null) => void;
 }
 
 const ToolkitContext = createContext<ToolkitContextValue | null>(null);
@@ -111,6 +118,9 @@ export function ToolkitProvider({ children }: { children: React.ReactNode }) {
   }, [recentsJson]);
 
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [audienceFilter, setAudienceFilter] = useState<'all' | AudienceGroup>('all');
+  const [activeCategory, setActiveCategory] = useState<CategoryId | null>(null);
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', theme === 'dark');
@@ -173,6 +183,12 @@ export function ToolkitProvider({ children }: { children: React.ReactNode }) {
         recordRecent,
         showToast,
         clearAllUserData,
+        searchQuery,
+        setSearchQuery,
+        audienceFilter,
+        setAudienceFilter,
+        activeCategory,
+        setActiveCategory,
       }}
     >
       {children}

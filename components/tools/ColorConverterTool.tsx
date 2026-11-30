@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { AlertTriangle, CheckCircle2, XCircle } from 'lucide-react';
 import {
   ActionRow,
   CopyButton,
@@ -125,11 +126,45 @@ function contrastRatio(a: RGB, b: RGB): number {
   return (lighter + 0.05) / (darker + 0.05);
 }
 
+function WcagBadge({ ratio }: { ratio: number }) {
+  if (ratio >= 7) {
+    return (
+      <div className="mt-1.5 inline-flex items-center gap-1.5 rounded-md bg-emerald-50 px-2 py-1 text-xs font-medium text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
+        <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+        <span>Pass AAA (Normal & Large)</span>
+      </div>
+    );
+  }
+  if (ratio >= 4.5) {
+    return (
+      <div className="mt-1.5 inline-flex items-center gap-1.5 rounded-md bg-emerald-50 px-2 py-1 text-xs font-medium text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
+        <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+        <span>Pass AA (Normal text)</span>
+      </div>
+    );
+  }
+  if (ratio >= 3) {
+    return (
+      <div className="mt-1.5 inline-flex items-center gap-1.5 rounded-md bg-amber-50 px-2 py-1 text-xs font-medium text-amber-900 dark:bg-amber-950/60 dark:text-amber-300">
+        <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden="true" />
+        <span>Pass AA Large / Fail Normal</span>
+      </div>
+    );
+  }
+  return (
+    <div className="mt-1.5 inline-flex items-center gap-1.5 rounded-md bg-red-50 px-2 py-1 text-xs font-medium text-red-900 dark:bg-red-950/60 dark:text-red-300">
+      <XCircle className="h-3.5 w-3.5 shrink-0 text-red-600 dark:text-red-400" aria-hidden="true" />
+      <span>Fail WCAG AA</span>
+    </div>
+  );
+}
+
 export default function ColorConverterTool() {
   const [rgb, setRgb] = useState<RGB>({ r: 37, g: 99, b: 235 });
   const [hexInput, setHexInput] = useState('#2563EB');
   const [rgbInput, setRgbInput] = useState('rgb(37, 99, 235)');
   const [hslInput, setHslInput] = useState('hsl(221, 83%, 53%)');
+  const [customBgHex, setCustomBgHex] = useState('#F8FAFC');
   const [parseError, setParseError] = useState<string | null>(null);
 
   const syncFromRgb = (nextRgb: RGB) => {
@@ -195,6 +230,8 @@ export default function ColorConverterTool() {
   const validHex = rgbToHex(rgb);
   const contrastWhite = contrastRatio(rgb, { r: 255, g: 255, b: 255 });
   const contrastDark = contrastRatio(rgb, { r: 15, g: 23, b: 42 });
+  const customBgRgb = hexToRgb(customBgHex) ?? { r: 248, g: 250, b: 252 };
+  const contrastCustom = contrastRatio(rgb, customBgRgb);
 
   const copyAll = `${validHex}\n${rgbInput}\n${hslInput}`;
 
@@ -310,15 +347,7 @@ export default function ColorConverterTool() {
                 <div className="mt-1 font-mono text-lg font-semibold text-slate-900 tabular-nums dark:text-slate-100">
                   {contrastWhite.toFixed(2)}:1
                 </div>
-                <div className="mt-1 text-xs font-medium text-slate-700 dark:text-slate-300">
-                  {contrastWhite >= 7
-                    ? 'Pass AAA (Normal text)'
-                    : contrastWhite >= 4.5
-                      ? 'Pass AA (Normal text)'
-                      : contrastWhite >= 3
-                        ? 'Pass AA Large only'
-                        : 'Fail WCAG AA'}
-                </div>
+                <WcagBadge ratio={contrastWhite} />
               </div>
 
               <div className="rounded-lg border border-slate-200 p-3 dark:border-slate-700">
@@ -328,16 +357,41 @@ export default function ColorConverterTool() {
                 <div className="mt-1 font-mono text-lg font-semibold text-slate-900 tabular-nums dark:text-slate-100">
                   {contrastDark.toFixed(2)}:1
                 </div>
-                <div className="mt-1 text-xs font-medium text-slate-700 dark:text-slate-300">
-                  {contrastDark >= 7
-                    ? 'Pass AAA (Normal text)'
-                    : contrastDark >= 4.5
-                      ? 'Pass AA (Normal text)'
-                      : contrastDark >= 3
-                        ? 'Pass AA Large only'
-                        : 'Fail WCAG AA'}
-                </div>
+                <WcagBadge ratio={contrastDark} />
               </div>
+            </div>
+
+            <div className="rounded-lg border border-slate-200 p-3 dark:border-slate-700">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label
+                  htmlFor="custom-bg-picker"
+                  className="text-xs text-slate-500 dark:text-slate-400"
+                >
+                  Contrast vs. Custom background ({rgbToHex(customBgRgb)})
+                </label>
+                <input
+                  id="custom-bg-picker"
+                  type="color"
+                  value={rgbToHex(customBgRgb)}
+                  onChange={(e) => setCustomBgHex(e.target.value.toUpperCase())}
+                  className="h-7 w-12 cursor-pointer rounded border border-slate-300 bg-transparent p-0.5 dark:border-slate-700"
+                />
+              </div>
+              <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
+                <span className="font-mono text-lg font-semibold text-slate-900 tabular-nums dark:text-slate-100">
+                  {contrastCustom.toFixed(2)}:1
+                </span>
+                <span
+                  className="rounded border border-slate-200 px-2.5 py-1 text-xs font-semibold dark:border-slate-700"
+                  style={{
+                    backgroundColor: rgbToHex(customBgRgb),
+                    color: validHex,
+                  }}
+                >
+                  Sample Aa
+                </span>
+              </div>
+              <WcagBadge ratio={contrastCustom} />
             </div>
           </div>
         </PanelCard>

@@ -83,14 +83,16 @@ export default function PomodoroTimerTool() {
 
   useEffect(() => {
     if (running) {
-      document.title = `${mins}:${secs} — ${phase === 'focus' ? 'Focus' : 'Break'}`;
+      const phaseLabel = phase === 'focus' ? 'Focus' : 'Break';
+      const suffix = taskLabel.trim() ? ` · ${taskLabel.trim()}` : '';
+      document.title = `${mins}:${secs} — ${phaseLabel}${suffix}`;
     } else {
       document.title = siteConfig.name;
     }
     return () => {
       document.title = siteConfig.name;
     };
-  }, [running, mins, secs, phase]);
+  }, [running, mins, secs, phase, taskLabel]);
 
   const switchPhase = (next: Phase) => {
     setRunning(false);
@@ -123,7 +125,7 @@ export default function PomodoroTimerTool() {
                 className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
                   phase === item.id
                     ? 'border-blue-600 bg-blue-600 text-white dark:border-blue-500 dark:bg-blue-500'
-                    : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
+                    : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700'
                 }`}
               >
                 {item.label}

@@ -1,7 +1,15 @@
 {
-  "name": "ai-studio-applet",
+  "name": "tooldesk",
   "version": "0.1.0",
   "private": true,
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Anurag-Shankar-Maurya/ToolDesk.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Anurag-Shankar-Maurya/ToolDesk/issues"
+  },
+  "homepage": "https://github.com/Anurag-Shankar-Maurya/ToolDesk#readme",
   "scripts": {
     "dev": "next dev",
     "build": "next build",

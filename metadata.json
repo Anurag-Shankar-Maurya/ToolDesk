@@ -1,6 +1,7 @@
 {
-  "name": "Office & Tech Toolkit",
-  "description": "Free, fast, local-first office and developer utilities that run entirely in your browser.",
+  "name": "ToolDesk",
+  "description": "Free, fast, local-first office, business, and developer utilities that run entirely in your browser.",
+  "repository": "https://github.com/Anurag-Shankar-Maurya/ToolDesk.git",
   "requestFramePermissions": [],
   "majorCapabilities": []
 }

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'toolkit-shell-v1';
+const CACHE_NAME = 'toolkit-shell-v2';
 const APP_SHELL_URLS = ['/', '/manifest.webmanifest', '/icon.svg', '/pwa-192x192.png', '/pwa-512x512.png'];
 
 self.addEventListener('install', (event) => {
@@ -42,6 +42,15 @@ self.addEventListener('fetch', (event) => {
         })
         .catch(() => caches.match(request).then((cached) => cached || caches.match('/')))
     );
+    return;
+  }
+
+  // Skip caching dev/local Next.js chunks on localhost so HMR and dev reloads never serve stale bundles
+  const isLocalhost =
+    url.hostname === 'localhost' ||
+    url.hostname === '127.0.0.1' ||
+    url.hostname === '[::1]';
+  if (isLocalhost && url.pathname.startsWith('/_next/')) {
     return;
   }
 

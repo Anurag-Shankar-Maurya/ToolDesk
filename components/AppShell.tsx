@@ -313,7 +313,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <main className="min-w-0 flex-1 px-4 py-8 sm:px-8 sm:py-10">
           <motion.div
             key={pathname}
-            initial={{ opacity: 0, y: 5 }}
+            initial={false}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
           >

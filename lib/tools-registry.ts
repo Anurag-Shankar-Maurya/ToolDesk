@@ -333,6 +333,26 @@ export const TOOLS: ToolMeta[] = [
   },
 ];
 
+export const SECTION_SLUGS: Record<CategoryId, string> = {
+  'text-documents': '/text',
+  'spreadsheets-data': '/data',
+  calculators: '/calc',
+  'business-documents': '/business',
+  productivity: '/productivity',
+  'developer-technical': '/dev',
+};
+
+export function getSectionSlug(categoryId: CategoryId): string {
+  return SECTION_SLUGS[categoryId];
+}
+
+export function getCategoryBySectionSlug(section: string): CategoryMeta | undefined {
+  const normalized = section.startsWith('/') ? section : `/${section}`;
+  const entry = Object.entries(SECTION_SLUGS).find(([, slug]) => slug === normalized);
+  if (!entry) return undefined;
+  return getCategoryById(entry[0] as CategoryId);
+}
+
 export function getToolById(id: string): ToolMeta | undefined {
   return TOOLS.find((tool) => tool.id === id);
 }
